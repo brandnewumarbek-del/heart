@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Heartbeat</title>
+<meta name="description" content="A private live heartbeat.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#07050a">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Heartbeat">
+<link rel="apple-touch-icon" href="upload-573b5cf196ffa43d.png">
+<link rel="icon" href="upload-573b5cf196ffa43d.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@200;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07050a; --deep:#120910; --ink:#efe2dc; --muted:#9a8a8c; --faint:#5c4e52;
+  --rose:#ff5d73; --ember:#c22a45; --warm:#ffb38a; --amber:#e6a55a; --line:rgba(255,215,205,.08);
+  --dim:0;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;
+  -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+canvas#water{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+.veil{position:fixed;inset:0;background:#000;opacity:var(--dim);pointer-events:none;z-index:50;transition:opacity .6s}
+main{position:relative;z-index:1;min-height:100vh;min-height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 22px) 20px calc(env(safe-area-inset-bottom) + 18px)}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font:400 30px/1.05 "Instrument Serif",Georgia,serif;font-style:italic;margin:0;letter-spacing:.2px;color:var(--ink)}
+.place{color:var(--muted);font-size:14px;margin-top:6px}
+.iconbtn{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.025);color:var(--muted);
+  display:grid;place-items:center;cursor:pointer}
+.iconbtn:focus-visible,button:focus-visible{outline:2px solid var(--rose);outline-offset:3px}
+.stage{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 0 2px}
+.heartwrap{position:relative;width:min(42vw,23vh,200px);aspect-ratio:178/220;display:grid;place-items:center;cursor:pointer;touch-action:none}
+.heartwrap svg{width:100%;height:100%;overflow:visible;will-change:transform}
+#glow{filter:blur(16px);opacity:.5;transition:opacity 1.2s}
+.still #glow{opacity:.12}
+.still #heart{opacity:.4;filter:saturate(.45);transition:opacity 1.2s,filter 1.2s}
+.off #heart{opacity:.22}
+.bpm{margin-top:10px;display:flex;align-items:baseline;gap:10px;font-variant-numeric:tabular-nums}
+.bpm b{font-weight:200;font-size:clamp(56px,9vh,76px);line-height:1;letter-spacing:-2px;color:var(--ink);transition:color .8s,opacity .8s}
+.bpm span{color:var(--muted);font-size:15px}
+.still .bpm b,.off .bpm b{opacity:.35}
+.status{margin-top:8px;flex-wrap:wrap;justify-content:center;display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:24px;text-align:center}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.live .dot{background:var(--rose);box-shadow:0 0 0 0 rgba(255,93,115,.6);animation:ping 2.4s infinite}
+.reconnecting .dot,.lost .dot{background:var(--amber)}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(255,93,115,.45)}70%{box-shadow:0 0 0 9px rgba(255,93,115,0)}100%{box-shadow:0 0 0 0 rgba(255,93,115,0)}}
+.ago{color:var(--muted)}
+.note{margin:12px auto 0;max-width:34ch;text-align:center;color:var(--muted);font-size:14px;line-height:1.55;min-height:0}
+.note[hidden]{display:none}
+.chart{margin-top:12px;padding:12px 14px 10px;border-radius:20px;background:rgba(18,11,16,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line)}
+.chart .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tabs{display:flex;gap:4px;background:rgba(255,255,255,.04);border-radius:99px;padding:3px}
+.tabs button{border:0;background:none;color:var(--muted);font:500 13px Manrope,sans-serif;padding:7px 12px;border-radius:99px;cursor:pointer;min-height:32px}
+.tabs button[aria-pressed=true]{background:rgba(255,93,115,.16);color:var(--ink)}
+.range{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
+svg#graph{display:block;width:100%;height:clamp(150px,26vh,270px);margin-top:10px;overflow:visible}
+canvas#trace{display:block;width:100%;height:clamp(150px,26vh,270px);margin-top:10px;border-radius:12px}
+.legend{display:flex;gap:16px;margin:8px 2px 0;font-size:12.5px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}.legend b{font-weight:500}
+.legend i{width:14px;height:2px;border-radius:2px;background:#ff7a8a}.legend i.lb{background:#b9a7ff}
+.cap{margin:8px 2px 0;color:var(--faint);font-size:12.5px}
+[hidden]{display:none!important}
+.gempty{fill:var(--faint);font-size:13px}
+.axis{fill:var(--faint);font-size:11px;font-family:Manrope,sans-serif}
+.controls{margin-top:10px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.controls button{min-height:60px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.025);color:var(--muted);
+  font:500 12.5px/1.2 Manrope,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;padding:8px 4px}
+.controls button[aria-pressed=true]{color:var(--ink);border-color:rgba(255,93,115,.35);background:rgba(255,93,115,.10)}
+.controls button[disabled]{opacity:.35}
+.controls svg{width:22px;height:22px}
+.hint{text-align:center;color:var(--faint);font-size:13px;margin-top:10px}
+dialog{border:1px solid var(--line);background:#120b10;color:var(--ink);border-radius:24px;padding:22px 20px;max-width:min(92vw,440px);width:100%}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog h2{font:400 26px/1.1 "Instrument Serif",Georgia,serif;font-style:italic;margin:0 0 12px}
+dialog p{color:#cdbdb9;font-size:15px;margin:0 0 12px}
+dialog .close{width:100%;min-height:48px;border-radius:14px;border:0;background:rgba(255,93,115,.16);color:var(--ink);font:600 15px Manrope,sans-serif;margin-top:6px;cursor:pointer}
+.me{margin-top:14px;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:18px;border:1px solid var(--line);
+  background:rgba(18,11,16,.6);cursor:pointer;text-align:left;color:var(--ink);font:inherit;width:100%}
+.me[hidden]{display:none}
+.me svg{flex:none;width:34px;height:42px;overflow:visible}
+.me .mh{transform-origin:55% 55%;opacity:.35;filter:saturate(.4);transition:opacity .8s,filter .8s}
+.me.on .mh{opacity:1;filter:none;animation:mbeat var(--iv,1s) infinite}
+@keyframes mbeat{0%{transform:scale(1)}8%{transform:scale(1.09)}22%{transform:scale(.98)}34%{transform:scale(1.03)}55%,100%{transform:scale(1)}}
+.me .mt{flex:1;min-width:0}
+.me .ml{font-size:13px;color:var(--muted)}
+.me .ms{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me .mb{font:200 30px/1 Manrope,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+.me .mb small{font-size:12px;color:var(--muted);font-weight:400;margin-left:4px}
+.me .sw{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--muted)}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.live .dot{animation:none}}
+
+</style>
+</head>
+<body>
+<canvas id="water" aria-hidden="true"></canvas>
+<div class="veil" aria-hidden="true"></div>
+<main id="app" class="connecting">
+  <header>
+    <div>
+      <h1 id="who">A heartbeat, live</h1>
+      <div class="place" id="place">&nbsp;</div>
+    </div>
+    <button class="iconbtn" id="about" aria-label="About this page">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+
+  <button class="me" id="me" hidden aria-label="Your own heartbeat">
+    <svg viewBox="22 0 178 220" aria-hidden="true"><g class="mh" id="mh"></g></svg>
+    <div class="mt"><div class="ml" id="meLabel">You</div><div class="ms" id="meState">Checking…</div></div>
+    <div class="mb" id="meBpm"></div>
+    <span class="sw" id="meSwap" role="button" aria-label="Swap which heart is big">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v14M7 4 4 7M7 4l3 3M17 20V6M17 20l-3-3M17 20l3-3"/></svg></span>
+  </button>
+
+  <section class="stage" aria-live="polite">
+    <div class="heartwrap" id="heartwrap" role="button" aria-label="Hold to feel the heartbeat">
+      <svg viewBox="22 0 178 220" id="heartsvg" aria-hidden="true">
+<defs>
+  <radialGradient id="vg" cx="36%" cy="28%" r="88%">
+    <stop offset="0" stop-color="#e98a86"/><stop offset=".28" stop-color="#b8344a"/><stop offset=".66" stop-color="#6e1224"/><stop offset="1" stop-color="#2c050e"/>
+  </radialGradient>
+  <radialGradient id="ag" cx="35%" cy="30%" r="80%">
+    <stop offset="0" stop-color="#d9727a"/><stop offset=".55" stop-color="#8e2036"/><stop offset="1" stop-color="#3c0814"/>
+  </radialGradient>
+  <radialGradient id="sheen" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe3dc" stop-opacity=".55"/><stop offset="1" stop-color="#ffe3dc" stop-opacity="0"/></radialGradient>
+  <clipPath id="vclip"><path id="vpath" d="M56 114 C50 146 82 190 132 214 C140 216 146 212 150 204 C168 176 186 146 178 114 C172 92 142 86 116 96 C98 88 64 92 56 114 Z"/></clipPath>
+  <filter id="blur3" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+  <filter id="blur1" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2"/></filter>
+</defs>
+<g id="beater">
+<use href="#vpath" id="glow" fill="#ff3d5a"/>
+<g id="heart">
+<!-- vessels behind: dark base, body colour, soft highlight to read as round tubes -->
+<g fill="none" stroke-linecap="round" id="vessels">
+  <g><path d="M73 100 C72 70 73 40 75 14" stroke="#3e1832" stroke-width="18"/><path d="M73 100 C72 70 73 40 75 14" stroke="#8a4a74" stroke-width="13"/><path d="M69 96 C68 70 69 40 71 16" stroke="#c99ab8" stroke-width="3.5" opacity=".55" filter="url(#blur1)"/></g>
+  <g><path d="M98 98 C93 60 100 30 124 26 C146 22 158 40 154 72" stroke="#7a2a3c" stroke-width="19"/><path d="M98 98 C93 60 100 30 124 26 C146 22 158 40 154 72" stroke="#d98a8e" stroke-width="14"/><path d="M94 92 C90 58 99 26 124 21 C140 19 152 28 156 42" stroke="#ffe0d6" stroke-width="4" opacity=".6" filter="url(#blur1)"/></g>
+  <g stroke="#7a2a3c" stroke-width="9"><path d="M110 30 L104 6"/><path d="M123 25 L124 3"/><path d="M136 27 L144 7"/></g>
+  <g stroke="#d98a8e" stroke-width="6"><path d="M110 30 L104 6"/><path d="M123 25 L124 3"/><path d="M136 27 L144 7"/></g>
+</g>
+<!-- atria -->
+<g id="atr">
+  <path d="M44 118 C36 96 52 80 72 82 C88 84 94 100 88 116 C82 132 52 134 44 118 Z" fill="url(#ag)"/>
+  <path d="M148 98 C156 86 176 88 177 101 C178 110 168 113 160 115 C150 116 144 108 148 98 Z" fill="url(#ag)"/>
+</g>
+<!-- pulmonary trunk, in front of the aorta -->
+<g fill="none" stroke-linecap="round">
+  <path d="M114 106 C116 84 124 70 140 58 C152 50 166 52 178 58" stroke="#3e1832" stroke-width="18"/>
+  <path d="M114 106 C116 84 124 70 140 58 C152 50 166 52 178 58" stroke="#9c4a7a" stroke-width="13"/>
+  <path d="M111 100 C113 82 121 68 137 55 C149 47 162 48 172 51" stroke="#e2b2d0" stroke-width="3.5" opacity=".5" filter="url(#blur1)"/>
+</g>
+<!-- ventricles -->
+<g id="ven">
+  <use href="#vpath" fill="url(#vg)"/>
+  <g clip-path="url(#vclip)">
+    <use href="#vpath" fill="none" stroke="#1a0208" stroke-width="12" opacity=".55" filter="url(#blur3)"/>
+    <!-- coronary vessels in the grooves -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M120 98 C122 136 128 176 142 214" stroke="#f0cbb0" stroke-width="5" opacity=".22" filter="url(#blur1)"/>
+      <path d="M120 98 C122 136 128 176 142 214" stroke="#a01a34" stroke-width="1.8"/>
+      <path d="M121 128 C132 134 146 132 162 120" stroke="#a01a34" stroke-width="1.1"/>
+      <path d="M124 158 C136 162 150 156 166 144" stroke="#a01a34" stroke-width="1"/>
+      <path d="M126 186 C134 188 142 184 150 176" stroke="#a01a34" stroke-width=".9"/>
+      <path d="M58 118 C70 112 90 110 108 106" stroke="#f0cbb0" stroke-width="4" opacity=".2" filter="url(#blur1)"/>
+      <path d="M58 118 C70 112 90 110 108 106" stroke="#a01a34" stroke-width="1.6"/>
+      <path d="M84 112 C80 134 88 160 104 182" stroke="#a01a34" stroke-width="1.1"/>
+      <path d="M70 116 C66 136 72 156 84 172" stroke="#a01a34" stroke-width=".9"/>
+    </g>
+    <ellipse cx="86" cy="134" rx="26" ry="14" transform="rotate(-38 86 134)" fill="url(#sheen)"/>
+    <ellipse cx="152" cy="118" rx="10" ry="6" transform="rotate(-20 152 118)" fill="url(#sheen)" opacity=".5"/>
+  </g>
+</g>
+</g>
+</g>
+      </svg>
+    </div>
+    <div class="bpm"><b id="bpm">—</b><span>bpm</span></div>
+    <div class="status"><i class="dot"></i><span id="state">Connecting</span><span class="ago" id="ago"></span></div>
+    <p class="note" id="note" hidden></p>
+  </section>
+
+  <section class="chart" aria-label="Heart rate graph">
+    <div class="top">
+      <div class="tabs" role="group" aria-label="Graph range">
+        <button id="trhy" aria-pressed="true">Rhythm</button>
+        <button id="t15" aria-pressed="false">15 min</button>
+        <button id="tall" aria-pressed="false">Tonight</button>
+      </div>
+      <div class="range" id="range"></div>
+    </div>
+    <canvas id="trace" role="img" aria-label="Heartbeat trace, drawn at the live heart rate"></canvas>
+    <svg id="graph" role="img" aria-label="Heart rate over time" hidden></svg>
+    <div class="legend" id="legend" hidden><span><i class="la"></i><b id="lgA"></b></span><span><i class="lb"></i><b id="lgB"></b></span></div>
+    <p class="cap" id="cap">Drawn live from the real heart rate. It's a picture of each beat, not a medical ECG.</p>
+  </section>
+
+  <nav class="controls" aria-label="Options">
+    <button id="bSound" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>
+      Sound</button>
+    <button id="bFeel" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M20 8v8M2 10v4M22 10v4"/></svg>
+      Feel it</button>
+    <button id="bAwake" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+      Screen on</button>
+    <button id="bDim" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+      <span id="dimLabel">Dim</span></button>
+  </nav>
+  <div class="hint" id="hint">Hold the heart to feel each beat</div>
+</main>
+
+<dialog id="sheet">
+  <h2>About this page</h2>
+  <p>It shows a live heartbeat from a fitness band, sent every few seconds. The heart beats at the real rate, and stops when no new reading has arrived for 30 seconds.</p>
+  <p>If the signal drops, the cause is almost always Bluetooth, the internet or a phone battery. It doesn't mean anything is wrong with the person.</p>
+  <p>This is for feeling close, not a medical device. It gives no health alerts.</p>
+  <p>Only people with this exact link can see it. Nothing older than 15 minutes is kept online.</p>
+  <p id="homeTip"><b>Keep it on your home screen:</b> on Android, tap ⋮ then Add to Home screen. On iPhone, tap Share then Add to Home Screen.</p>
+  <button class="close" id="closeSheet">Close</button>
+</dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const app = $('app');
+
+/* ---------- heart shape ---------- */
+function heartPath(s){
+  const pts=[];
+  for(let i=0;i<=120;i++){
+    const t=i/120*Math.PI*2;
+    const x=16*Math.sin(t)**3;
+    const y=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t));
+    pts.push([x*s,y*s+3*s]);
+  }
+  return 'M'+pts.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L')+'Z';
+}
+
+/* ---------- link ---------- */
+let DUO=null, ME=null;
+const okId0=x=>!!x&&/^[A-Za-z0-9_-]{32,}$/.test(x);
+function readLink(){
+  const h=new URLSearchParams(location.hash.slice(1));
+  let d=h.get('d'), k=h.get('k'), p=h.get('p'), q=h.get('q'), me=h.get('me'), f=h.get('f');
+  try{
+    if(d&&(k||p)){ if(!q) localStorage.setItem('hb.link',JSON.stringify(p?{d,p}:{d,k})); }
+    else{const s=JSON.parse(localStorage.getItem('hb.link')||'null'); if(s){d=s.d;k=s.k;p=s.p}}
+  }catch(e){}
+  if(okId0(q)) DUO={q,me:me==='p'?'p':'q',f:(f||'').slice(0,40)};
+  const okHost=d&&/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebasedatabase\.app|firebaseio\.com)$/.test(d);
+  const okId=x=>x&&/^[A-Za-z0-9_-]{32,}$/.test(x);
+  if(okHost&&okId(p)) return {d,p,k:null};
+  return okHost&&okId(k)?{d,k}:null;
+}
+const link=readLink();
+
+/* ---------- state ---------- */
+const S={node:null,connected:false,gotFirst:false,lastMsg:0,minSkew:null,local:[],range:'rhy'};
+let es=null;
+
+function setAt(obj,path,val){
+  const parts=path.split('/').filter(Boolean);
+  if(!parts.length) return val;
+  const root=(obj&&typeof obj==='object')?obj:{};
+  let o=root;
+  for(let i=0;i<parts.length-1;i++){ if(!o[parts[i]]||typeof o[parts[i]]!=='object') o[parts[i]]={}; o=o[parts[i]]; }
+  if(val===null) delete o[parts.at(-1)]; else o[parts.at(-1)]=val;
+  return root;
+}
+
+function onData(path,data,isPatch){
+  const now=Date.now();
+  S.lastMsg=now;
+  const before=S.node&&S.node.t;
+  if(isPatch){ for(const key in data) S.node=setAt(S.node,(path==='/'?'':path)+'/'+key,data[key]); }
+  else S.node=setAt(S.node,path,data);
+  if(S.node&&typeof S.node==='object'&&!Object.keys(S.node).length) S.node=null;
+  const n=S.node;
+  if(n&&typeof n.t==='number'&&n.t!==before){
+    if(S.gotFirst){ const sk=now-n.t; if(Math.abs(sk)<600000&&(S.minSkew===null||sk<S.minSkew)) S.minSkew=sk; }
+    if(typeof n.b==='number'&&n.on){ S.local.push([n.t,n.b]); if(S.local.length>20000) S.local.splice(0,5000); }
+  }
+  S.gotFirst=true;
+  render(true);
+}
+
+/* Her app uses a pairing key: it points to whichever private link his app shares now,
+   so Reset in his app never cuts her app off. */
+let pes=null, pairLast=0, pairGot=false;
+function connectPair(){
+  if(!link||!link.p) return;
+  try{ if(pes) pes.close(); }catch(e){}
+  pairLast=Date.now();
+  pes=new EventSource('https://'+link.d+'/pair/'+encodeURIComponent(link.p)+'.json');
+  const onPair=e=>{try{
+    const m=JSON.parse(e.data); pairLast=Date.now();
+    let k=null;
+    if(m.path==='/') k=(m.data&&typeof m.data==='object')?m.data.k:null;
+    else if(m.path==='/k') k=m.data;
+    else return;
+    if(!(typeof k==='string'&&/^[A-Za-z0-9_-]{32,}$/.test(k))) k=null;
+    pairGot=true;
+    if(k===link.k&&es) return;
+    link.k=k; S.node=null; S.local=[]; S.minSkew=null; S.denied=false;
+    if(k) connect(); else { try{ if(es) es.close(); }catch(x){} es=null; S.gotFirst=true; S.connected=true; render(true); }
+  }catch(x){}};
+  pes.addEventListener('put',onPair);
+  pes.addEventListener('patch',e=>{try{const m=JSON.parse(e.data); if(m.data&&'k' in m.data) onPair({data:JSON.stringify({path:'/k',data:m.data.k})})}catch(x){}});
+  pes.addEventListener('keep-alive',()=>{pairLast=Date.now()});
+  pes.addEventListener('cancel',()=>{S.denied=true;try{pes.close()}catch(x){};render()});
+}
+setInterval(()=>{ if(link&&link.p&&!S.denied&&!document.hidden&&Date.now()-pairLast>50000) connectPair(); },5000);
+
+function connect(){
+  if(!link||!link.k) return;
+  try{ if(es) es.close(); }catch(e){}
+  S.gotFirst=false;
+  es=new EventSource('https://'+link.d+'/live/'+encodeURIComponent(link.k)+'.json');
+  es.onopen=()=>{S.connected=true;S.lastMsg=Date.now();render()};
+  es.onerror=()=>{S.connected=false;render()};
+  es.addEventListener('put',e=>{try{const m=JSON.parse(e.data);onData(m.path,m.data,false)}catch(x){}});
+  es.addEventListener('patch',e=>{try{const m=JSON.parse(e.data);onData(m.path,m.data,true)}catch(x){}});
+  es.addEventListener('keep-alive',()=>{S.lastMsg=Date.now();S.connected=true});
+  es.addEventListener('cancel',()=>{S.denied=true;S.connected=false;try{es.close()}catch(x){};render()});
+}
+setInterval(()=>{ // restart a stream that went silent (keep-alives come about every 30s)
+  if(!link||!link.k||S.denied||document.hidden) return;
+  if(Date.now()-S.lastMsg>50000){ S.connected=false; connect(); }
+},5000);
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden){ if(link&&link.p&&Date.now()-pairLast>40000) connectPair(); if(Date.now()-S.lastMsg>8000) connect(); if(wantAwake) lockScreen(); render(); }
+});
+
+/* ---------- the second heart (duo mode, in the app) ---------- */
+/* A small card for the other person in the pair: its own pairing pointer and its own stream,
+   with the same 30-second rule. Nothing here is ever shown as live unless it is. */
+function startMe(){
+  const card=$('me'); card.hidden=false;
+  { const c=$('heart').cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id')); $('mh').appendChild(c); }
+  const M={k:null,node:null,es:null,pes:null,last:0,plast:0,got:false,pgot:false,skew:null,local:[]};
+  ME=M;
+  const selfSmall=DUO.me==='q';
+  const nm=()=>{const n=M.node; return n&&typeof n.n==='string'&&n.n.trim()?n.n.trim().slice(0,40):'';};
+  const label=()=>selfSmall?'You':(DUO.f||nm()||'Them');
+  ME.label=label;
+  function live(){
+    try{ if(M.es) M.es.close(); }catch(e){} M.es=null; M.node=null; M.got=false; M.skew=null; M.local=[]; M.lastT=0;
+    if(!M.k) return;
+    M.last=Date.now();
+    const es=M.es=new EventSource('https://'+link.d+'/live/'+encodeURIComponent(M.k)+'.json');
+    const on=(isPatch)=>e=>{try{const m=JSON.parse(e.data); M.last=Date.now();
+      if(isPatch){ for(const key in m.data) M.node=setAt(M.node,(m.path==='/'?'':m.path)+'/'+key,m.data[key]); } else M.node=setAt(M.node,m.path,m.data);
+      const n=M.node; if(n&&typeof n.t==='number'&&M.got){ const sk=Date.now()-n.t; if(Math.abs(sk)<600000&&(M.skew===null||sk<M.skew)) M.skew=sk; }
+      if(n&&typeof n.t==='number'&&typeof n.b==='number'&&n.on&&n.t!==M.lastT){ M.lastT=n.t; M.local.push([n.t,n.b]); if(M.local.length>20000) M.local.splice(0,5000); }
+      M.got=true; draw();}catch(x){}};
+    es.addEventListener('put',on(false)); es.addEventListener('patch',on(true));
+    es.addEventListener('keep-alive',()=>{M.last=Date.now()});
+  }
+  function pair(){
+    try{ if(M.pes) M.pes.close(); }catch(e){}
+    M.plast=Date.now();
+    const pes=M.pes=new EventSource('https://'+link.d+'/pair/'+encodeURIComponent(DUO.q)+'.json');
+    const take=k=>{ if(!(typeof k==='string'&&okId0(k))) k=null; M.pgot=true; if(k===M.k&&(M.es||!k)) return; M.k=k; live(); draw(); };
+    pes.addEventListener('put',e=>{try{const m=JSON.parse(e.data); M.plast=Date.now(); if(m.path==='/') take(m.data&&m.data.k); else if(m.path==='/k') take(m.data);}catch(x){}});
+    pes.addEventListener('patch',e=>{try{const m=JSON.parse(e.data); M.plast=Date.now(); if(m.data&&'k' in m.data) take(m.data.k);}catch(x){}});
+    pes.addEventListener('keep-alive',()=>{M.plast=Date.now()});
+  }
+  function draw(){
+    const n=M.node||{};
+    let txt, bpm='', on=false;
+    const a=typeof n.t==='number'?Math.max(0,Date.now()-(n.t+Math.max(-600000,Math.min(600000,M.skew||0)))):Infinity;
+    if(!M.pgot||(M.k&&!M.got)) txt='Checking…';
+    else if(!M.k||!n.on) txt=selfSmall?'Not sharing · tap to start':'Not sharing right now';
+    else if(n.st==='nohr'&&a>30000) txt='Watch gives no live heart rate';
+    else if(typeof n.t!=='number') txt='Starting…';
+    else if(a>30000) txt='Connection lost · last beat '+fmtAgo(a);
+    else if(typeof n.b==='number'){ on=true; bpm=Math.round(n.b); txt=selfSmall?'Sharing live':'Live · '+fmtAgo(a); }
+    else txt='Starting…';
+    $('meLabel').textContent=label();
+    $('meState').textContent=txt;
+    $('meBpm').innerHTML=on?bpm+'<small>bpm</small>':'';
+    card.classList.toggle('on',on&&!reduce);
+    if(on) card.style.setProperty('--iv',(60/Math.max(30,Math.min(220,n.b))).toFixed(3)+'s');
+  }
+  setInterval(()=>{ if(document.hidden) return;
+    if(Date.now()-M.plast>50000) pair();
+    if(M.k&&Date.now()-M.last>50000) live();
+    draw(); },1000);
+  card.addEventListener('click',e=>{
+    if(e.target.closest('#meSwap')){ swap(); return; }
+    if(selfSmall&&window.HeartApp&&HeartApp.openMine) HeartApp.openMine(); else swap();
+  });
+  function swap(){
+    const h=new URLSearchParams(location.hash.slice(1));
+    const P=h.get('p'), Q=h.get('q');
+    h.set('p',Q); h.set('q',P); h.set('me',DUO.me==='q'?'p':'q');
+    location.replace('#'+h.toString()); location.reload();
+  }
+  pair(); draw();
+}
+
+/* ---------- derived values ---------- */
+function age(){
+  const n=S.node; if(!n||typeof n.t!=='number') return Infinity;
+  const skew=S.minSkew===null?0:Math.max(-600000,Math.min(600000,S.minSkew));
+  return Math.max(0,Date.now()-(n.t+skew));
+}
+function status(){
+  if(!link) return 'nolink';
+  if(S.denied) return 'denied';
+  if(link.p&&!pairGot) return 'connecting';
+  if(link.p&&!link.k) return 'off';
+  if(!S.gotFirst) return 'connecting';
+  const n=S.node;
+  if(!n||!n.on) return 'off';
+  if(n.st==='nohr'&&(typeof n.t!=='number'||age()>30000)) return 'nohr';
+  if(typeof n.t!=='number') return 'starting';
+  const a=age();
+  if(a>30000) return 'lost';
+  return S.connected?'live':'reconnecting';
+}
+function fmtAgo(ms){
+  const s=Math.round(ms/1000);
+  if(s<2) return 'just now';
+  if(s<60) return s+' seconds ago';
+  const m=Math.round(s/60);
+  if(m<60) return m===1?'1 minute ago':m+' minutes ago';
+  const h=Math.round(m/60); return h===1?'1 hour ago':h+' hours ago';
+}
+const clock=(ms,tz)=>new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:tz||undefined}).format(ms);
+function cityOf(tz){ if(!tz) return ''; const c=tz.split('/').pop().replace(/_/g,' '); return c; }
+
+/* ---------- render text ---------- */
+let lastStatus='';
+function render(dataChanged){
+  const st=status(), n=S.node||{};
+  if(st!==lastStatus){ app.className=st+(st==='lost'||st==='off'||st==='denied'||st==='nolink'||st==='nohr'?' still':''); lastStatus=st; dataChanged=true; }
+  const name=(typeof n.n==='string'&&n.n.trim())?n.n.trim().slice(0,40):'';
+  $('who').textContent=DUO&&DUO.me==='p'?'Your heart':DUO&&DUO.f?DUO.f:'His heart';
+  if(typeof n.tz==='string'&&n.tz){
+    try{$('place').textContent=clock(Date.now(),n.tz)+' in '+cityOf(n.tz);}catch(e){$('place').textContent='';}
+  }
+  const a=age(), note=$('note');
+  let label='', ago='', msg='';
+  switch(st){
+    case 'nolink': label='No link'; msg='This page needs the private link that was sent to you. Open that link to see the heartbeat.'; break;
+    case 'denied': label='This link isn’t active'; msg='The link may have been changed. Ask for the new one.'; break;
+    case 'connecting': label='Connecting'; break;
+    case 'starting': label='Starting'; msg='Waiting for the first heartbeat from the band.'; break;
+    case 'nohr': label='No live heart rate from this watch'; msg='The watch is connected, but it doesn’t send a live heart rate over Bluetooth, so there’s nothing to show.'; break;
+    case 'off':
+      label='Not sharing right now';
+      if(typeof n.end==='number') msg='Sharing ended at '+clock(n.end)+' your time.';
+      break;
+    case 'live': label='Live'; ago=' · '+fmtAgo(a); break;
+    case 'reconnecting': label='Reconnecting'; ago=' · '+fmtAgo(a); msg='Your connection dropped for a moment. Trying again.'; break;
+    case 'lost':{
+      label='Connection lost'; ago=isFinite(a)?' · last beat '+fmtAgo(a):'';
+      const band=typeof n.a==='number'&&(Date.now()-(n.a+(S.minSkew||0)))<45000&&n.st==='noband';
+      msg=(band?'The band paused sending. ':'')+'A lost signal usually means Bluetooth, the internet or a phone battery, not that anything is wrong.';
+      break;}
+  }
+  $('state').textContent=label; $('ago').textContent=ago;
+  note.textContent=msg; note.hidden=!msg;
+  const showBpm=(st==='live'||st==='reconnecting')&&typeof n.b==='number';
+  $('bpm').textContent=showBpm?Math.round(n.b):'—';
+  if(st==='live'&&n.c===0) { $('ago').textContent=ago+' · band not on skin'; }
+  if(dataChanged) drawGraph();
+}
+setInterval(()=>render(false),1000);
+
+/* ---------- beat engine ---------- */
+const beater=$('beater');
+let shown=0, nextBeat=0, lastFrame=0, queued=false;
+const ripples=[];
+function targetBpm(){ const n=S.node; return n&&typeof n.b==='number'?n.b:0; }
+function beating(){ const st=status(); return (st==='live'||st==='reconnecting')&&targetBpm()>=30&&targetBpm()<=220; }
+function beat(now,interval){
+  ripples.push({t:now,strong:true});
+  setTimeout(()=>ripples.push({t:performance.now(),strong:false}),Math.min(320,interval*0.34));
+  pulseStart=now; pulseInterval=interval;
+  if(soundOn) thump(interval);
+  if(feelOn||holding) vib([26,Math.min(260,interval*0.3),14]);
+}
+let pulseStart=-1e9,pulseInterval=1000;
+/* Two-phase beat timed to the spike on the trace: the atria squeeze just before it,
+   the ventricles squeeze on it and relax over the next few hundred milliseconds. */
+const ven=$('ven'), atr=$('atr');
+function heartPhase(now){
+  let r=null; for(const b of beats) if(b[0]<=now+260) r=b;
+  if(!r) return [0,0];
+  const dt=now-r[0], k=Math.min(1,r[1]/850);
+  const bump=(x,a,b)=>x<=a||x>=b?0:Math.sin(Math.PI*(x-a)/(b-a));
+  const at=bump(dt,-170*k,-40*k);
+  let v=0; const up=70, hold=230*k, down=470*k;
+  if(dt>=0&&dt<up) v=dt/up; else if(dt>=up&&dt<hold) v=1; else if(dt>=hold&&dt<down) v=1-(dt-hold)/(down-hold);
+  v=v*v*(3-2*v);
+  return [at,v];
+}
+
+/* ---------- water canvas ---------- */
+const cv=$('water'), cx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function size(){ DPR=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight; cv.width=W*DPR; cv.height=H*DPR; cx.setTransform(DPR,0,0,DPR,0,0); }
+size(); addEventListener('resize',size);
+function heartCenter(){ const r=$('heartwrap').getBoundingClientRect(); return [r.left+r.width*0.55,r.top+r.height*0.6,r.width]; }
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function frame(now){
+  requestAnimationFrame(frame);
+  if(document.hidden) return;
+  if(now-lastFrame<33) return; // about 30 fps, gentle on battery
+  const dt=Math.min(200,now-lastFrame); lastFrame=now;
+  const tgt=targetBpm();
+  if(tgt>0){ if(!shown) shown=tgt; shown+=(tgt-shown)*Math.min(1,dt/1800); }
+  if(beating()){
+    const interval=60000/shown;
+    if(nextBeat===0||now-nextBeat>interval*2){ nextBeat=now+300; queued=false; }
+    if(!queued&&now>=nextBeat-260){ beats.push([nextBeat,interval]); while(beats.length>8) beats.shift(); queued=true; }
+    if(now>=nextBeat){ beat(now,interval); nextBeat+=interval; queued=false; }
+  } else { nextBeat=0; queued=false; }
+  const [pa,pv]=reduce?[0,0]:(beating()?heartPhase(now):[0,0]);
+  const s=1+0.02*pv;
+  beater.setAttribute('transform','translate(111 110) scale('+s.toFixed(4)+') translate(-111 -110)');
+  ven.setAttribute('transform','translate(118 100) scale('+(1-0.065*pv).toFixed(4)+','+(1-0.085*pv).toFixed(4)+') rotate('+(-2.5*pv).toFixed(2)+') translate(-118 -100)');
+  atr.setAttribute('transform','translate(110 100) scale('+(1-0.07*pa).toFixed(4)+') translate(-110 -100)');
+  drawTrace(now);
+  // background
+  const [hx,hy,hw]=heartCenter();
+  cx.clearRect(0,0,W,H);
+  const live=beating();
+  const g=cx.createRadialGradient(hx,hy,0,hx,hy,Math.max(W,H)*0.75);
+  const glow=live?0.18+0.12*pv:0.06;
+  g.addColorStop(0,'rgba(120,22,44,'+glow.toFixed(3)+')');
+  g.addColorStop(0.45,'rgba(40,10,22,'+(glow*0.5).toFixed(3)+')');
+  g.addColorStop(1,'rgba(7,5,10,0)');
+  cx.fillStyle=g; cx.fillRect(0,0,W,H);
+  // ripples, like a pulse on still water
+  const life=5200, maxR=Math.hypot(W,H)*0.62;
+  for(let i=ripples.length-1;i>=0;i--){
+    const r=ripples[i], age=now-r.t;
+    if(age>life){ ripples.splice(i,1); continue; }
+    const p=age/life, rad=hw*0.36+p*maxR;
+    const alpha=(1-p)**2*(r.strong?0.34:0.16);
+    cx.beginPath(); cx.ellipse(hx,hy,rad,rad*0.94,0,0,Math.PI*2);
+    cx.strokeStyle='rgba(255,120,135,'+alpha.toFixed(3)+')';
+    cx.lineWidth=(r.strong?1.6:1)*(1-p*0.6);
+    cx.stroke();
+    if(r.strong&&!reduce){
+      cx.beginPath(); cx.ellipse(hx,hy,rad*0.97,rad*0.91,0,0,Math.PI*2);
+      cx.strokeStyle='rgba(255,190,160,'+(alpha*0.35).toFixed(3)+')'; cx.lineWidth=0.8; cx.stroke();
+    }
+  }
+}
+requestAnimationFrame(frame);
+
+/* ---------- monitor trace: a sweeping line, one spike per real beat ---------- */
+const beats=[];
+const tc=$('trace'), tx=tc.getContext('2d');
+let TW=0,TH=0,buf=null,cur=0,acc=0,lastT=0;
+const SWEEP=4200; // ms for the line to cross the screen
+function tsize(){
+  const r=tc.getBoundingClientRect(); const d=Math.min(2,window.devicePixelRatio||1);
+  TW=Math.max(1,Math.round(r.width)); TH=Math.max(1,Math.round(r.height));
+  tc.width=TW*d; tc.height=TH*d; tx.setTransform(d,0,0,d,0,0);
+  buf=new Float32Array(TW).fill(NaN); cur=0; acc=0; lastT=0;
+}
+new ResizeObserver(()=>{ if(!tc.hidden) tsize(); }).observe(tc);
+function wave(dt,iv){ // stylised P-QRS-T shape, squeezed for fast rates
+  if(dt<-260||dt>700) return 0;
+  const k=Math.min(1,iv/850), g=(m,sd,a)=>a*Math.exp(-((dt-m)**2)/(2*sd*sd));
+  return g(-115*k,20*k,0.10)+g(-22,7,-0.13)+g(0,9,1)+g(22,9,-0.32)+g(220*k,50*k,0.26);
+}
+function val(t){ let v=0; for(const [b,iv] of beats) v+=wave(t-b,iv); return v; }
+function drawTrace(now){
+  if(S.range!=='rhy'||!buf) return;
+  const live=beating(), st=status();
+  if(st==='off'||st==='denied'||st==='nolink'){ buf.fill(NaN); cur=0; }
+  if(live){
+    const ppm=TW/SWEEP;
+    if(!lastT) lastT=now;
+    acc+=Math.min(250,now-lastT)*ppm; lastT=now;
+    const steps=Math.floor(acc); acc-=steps;
+    for(let i=1;i<=steps;i++){ const col=(cur+i)%TW; buf[col]=val(now-(steps-i)/ppm); }
+    cur=(cur+steps)%TW;
+  } else lastT=0;
+  tx.clearRect(0,0,TW,TH);
+  // faint monitor grid
+  tx.lineWidth=1;
+  for(let x=0;x<=TW;x+=20){ tx.strokeStyle=x%100?'rgba(255,120,135,.035)':'rgba(255,120,135,.08)'; tx.beginPath(); tx.moveTo(x+.5,0); tx.lineTo(x+.5,TH); tx.stroke(); }
+  for(let y=0;y<=TH;y+=20){ tx.strokeStyle=y%100?'rgba(255,120,135,.035)':'rgba(255,120,135,.08)'; tx.beginPath(); tx.moveTo(0,y+.5); tx.lineTo(TW,y+.5); tx.stroke(); }
+  const y0=TH*0.64, A=TH*0.52, gap=22;
+  if(st==='off'||st==='denied'||st==='nolink'){
+    tx.fillStyle='rgba(154,138,140,.75)'; tx.font='13px Manrope,sans-serif'; tx.textAlign='center';
+    tx.fillText(st==='off'?'Nothing is being shared right now':'Waiting for the heartbeat',TW/2,TH/2); return;
+  }
+  const path=()=>{ tx.beginPath(); let pen=false;
+    for(let c=0;c<TW;c++){ const ahead=(c-cur+TW)%TW; const v=buf[c];
+      if(isNaN(v)||(ahead>0&&ahead<=gap)){ pen=false; continue; }
+      const y=y0-v*A; if(pen) tx.lineTo(c,y); else { tx.moveTo(c,y); pen=true; } }
+  };
+  tx.globalAlpha=live?1:0.28;
+  tx.lineJoin='round'; tx.lineCap='round';
+  path(); tx.strokeStyle='rgba(255,93,115,.22)'; tx.lineWidth=7; tx.stroke();
+  path(); tx.strokeStyle='#ff8a98'; tx.lineWidth=2; tx.stroke();
+  if(live&&!isNaN(buf[cur])){
+    const y=y0-buf[cur]*A;
+    const gr=tx.createRadialGradient(cur,y,0,cur,y,14); gr.addColorStop(0,'rgba(255,220,210,.95)'); gr.addColorStop(1,'rgba(255,93,115,0)');
+    tx.fillStyle=gr; tx.beginPath(); tx.arc(cur,y,14,0,Math.PI*2); tx.fill();
+  }
+  tx.globalAlpha=1;
+}
+
+/* ---------- graph ---------- */
+function windowSeries(n){
+  if(!n||typeof n.w!=='string') return [];
+  const [start,vals]=n.w.split('|'); const t0=+start; if(!t0||!vals) return [];
+  const out=[]; vals.split(',').forEach((v,i)=>{ const b=+v; if(b>0) out.push([t0+i*10000,b]); });
+  return out;
+}
+function series(node,local){
+  const now=Date.now();
+  if(S.range==='15'){
+    const w=windowSeries(node), cut=now-15*60000;
+    const last=w.length?w.at(-1)[0]:0;
+    return w.concat(local.filter(p=>p[0]>last+5000)).filter(p=>p[0]>=cut);
+  }
+  // since opened: average into 30 s buckets
+  const m=new Map(); for(const [t,b] of local){ const k=Math.floor(t/30000); const e=m.get(k)||[0,0]; e[0]+=b; e[1]++; m.set(k,e); }
+  return [...m.entries()].sort((a,b)=>a[0]-b[0]).map(([k,e])=>[k*30000+15000,e[0]/e[1]]);
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function drawGraph(){
+  const svg=$('graph'); const w=svg.clientWidth||300, h=svg.clientHeight||200, pad=6, bottom=18;
+  const st=status();
+  if(S.range==='rhy'){ $('range').textContent=''; return; }
+  const pts=(S.range==='15'&&(st==='off'||st==='denied'||st==='nolink'))?[]:series(S.node,S.local);
+  const mineOff=!ME||!ME.node||!ME.node.on;
+  const pts2=ME?((S.range==='15'&&mineOff)?[]:series(ME.node,ME.local)):[];
+  const leg=$('legend');
+  if(ME){ leg.hidden=false; $('lgA').textContent=DUO.me==='p'?'You':(DUO.f||'His heart'); $('lgB').textContent=ME.label(); }
+  if(pts.length<2&&pts2.length<2){
+    svg.innerHTML='<text class="gempty" x="'+w/2+'" y="'+h/2+'" text-anchor="middle">'+(S.range==='15'?(st==='off'?'Nothing is being shared right now':'The graph fills in as readings arrive'):'Everything since you opened the app shows here')+'</text>';
+    $('range').textContent=''; return;
+  }
+  const vs=pts.concat(pts2).map(p=>p[1]); let lo=Math.min(...vs), hi=Math.max(...vs);
+  $('range').textContent=Math.round(lo)+'–'+Math.round(hi)+' bpm';
+  if(hi-lo<12){ const m=(hi+lo)/2; lo=m-6; hi=m+6; }
+  const all=pts.concat(pts2).sort((a,b)=>a[0]-b[0]);
+  const t0=S.range==='15'?Date.now()-15*60000:all[0][0], t1=Math.max(Date.now(),all.at(-1)[0]);
+  const X=t=>pad+(t-t0)/(t1-t0)*(w-pad*2), Y=v=>pad+(1-(v-lo)/(hi-lo))*(h-bottom-pad*2);
+  // split into segments where data has gaps (no line drawn across missing data)
+  const gapMs=S.range==='15'?25000:90000;
+  const split=ps=>{ const segs=[]; let cur=[]; ps.forEach((p,i)=>{ if(i&&p[0]-ps[i-1][0]>gapMs){ segs.push(cur); cur=[]; } cur.push([X(p[0]),Y(p[1])]); }); segs.push(cur); return segs; };
+  const segs=split(pts), segs2=split(pts2);
+  const smooth=s=>{ if(s.length<2) return s.length?'M'+s[0][0]+' '+s[0][1]:''; let d='M'+s[0][0].toFixed(1)+' '+s[0][1].toFixed(1);
+    for(let i=0;i<s.length-1;i++){ const p0=s[i-1]||s[i],p1=s[i],p2=s[i+1],p3=s[i+2]||p2;
+      const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];
+      d+='C'+c1[0].toFixed(1)+' '+c1[1].toFixed(1)+' '+c2[0].toFixed(1)+' '+c2[1].toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1);} return d; };
+  let html='<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5d73" stop-opacity=".28"/><stop offset="1" stop-color="#ff5d73" stop-opacity="0"/></linearGradient></defs>';
+  const base=h-bottom;
+  for(const s of segs2){ if(s.length<2) continue;
+    html+='<path d="'+smooth(s)+'" fill="none" stroke="#b9a7ff" stroke-width="1.6" stroke-opacity=".9" stroke-linecap="round" stroke-linejoin="round"/>'; }
+  for(const s of segs){ if(s.length<2) continue; const d=smooth(s);
+    html+='<path d="'+d+'L'+s.at(-1)[0].toFixed(1)+' '+base+'L'+s[0][0].toFixed(1)+' '+base+'Z" fill="url(#ga)"/>';
+    html+='<path d="'+d+'" fill="none" stroke="#ff7a8a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'; }
+  const lp=pts.length?pts.at(-1):pts2.at(-1); const live=status()==='live'&&pts.length>0;
+  html+='<circle cx="'+X(lp[0]).toFixed(1)+'" cy="'+Y(lp[1]).toFixed(1)+'" r="3.5" fill="'+(live?'#ffd0c2':'#7a6a6e')+'"/>';
+  html+='<text class="axis" x="'+pad+'" y="'+(h-3)+'">'+esc(clock(t0))+'</text><text class="axis" x="'+(w-pad)+'" y="'+(h-3)+'" text-anchor="end">'+(S.range==='15'?'now':esc(clock(t1)))+'</text>';
+  svg.innerHTML=html;
+}
+new ResizeObserver(()=>drawGraph()).observe($('graph'));
+setInterval(drawGraph,10000);
+function setRange(r){
+  S.range=r;
+  [['trhy','rhy'],['t15','15'],['tall','all']].forEach(([id,v])=>$(id).setAttribute('aria-pressed',r===v));
+  $('trace').hidden=r!=='rhy'; $('cap').hidden=r!=='rhy'; $('graph').toggleAttribute('hidden',r==='rhy'); $('legend').style.display=r==='rhy'?'none':'';
+  if(r==='rhy') tsize(); drawGraph();
+}
+$('trhy').onclick=()=>setRange('rhy'); $('t15').onclick=()=>setRange('15'); $('tall').onclick=()=>setRange('all');
+
+/* ---------- sound: a soft, low lub-dub ---------- */
+let ac=null, soundOn=false, master=null;
+function thump(interval){
+  if(!ac) return; const t=ac.currentTime+0.01;
+  const one=(at,f,v)=>{ const o=ac.createOscillator(), g=ac.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(f*1.6,at); o.frequency.exponentialRampToValueAtTime(f,at+0.06);
+    g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(v,at+0.012); g.gain.exponentialRampToValueAtTime(0.0001,at+0.16);
+    o.connect(g).connect(master); o.start(at); o.stop(at+0.2); };
+  one(t,52,0.9); one(t+Math.min(0.32,interval/1000*0.34),62,0.55);
+}
+$('bSound').onclick=async()=>{
+  try{
+    if(!ac){ ac=new (window.AudioContext||window.webkitAudioContext)(); const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=180;
+      master=ac.createGain(); master.gain.value=0.5; master.connect(lp).connect(ac.destination); }
+    await ac.resume(); soundOn=!soundOn; $('bSound').setAttribute('aria-pressed',soundOn);
+  }catch(e){}
+};
+
+/* ---------- vibration ---------- */
+let feelOn=false, holding=false;
+// Inside the Heartbeat app for Android, the app provides vibration and keeping the screen on.
+const NATIVE=window.HeartApp||null;
+if(NATIVE){ const t=$('homeTip'); if(t) t.hidden=true; }
+function vib(p){ try{ if(NATIVE) NATIVE.vibrate(JSON.stringify([].concat(p))); else if(navigator.vibrate) navigator.vibrate(p); }catch(e){} }
+const canVibrate=!!NATIVE||typeof navigator.vibrate==='function';
+if(!canVibrate){ $('bFeel').disabled=true; $('hint').textContent='Tap Sound to hear each beat'; }
+$('bFeel').onclick=()=>{ feelOn=!feelOn; $('bFeel').setAttribute('aria-pressed',feelOn); if(feelOn) vib(20); };
+const hw=$('heartwrap');
+hw.addEventListener('pointerdown',e=>{ holding=true; if(canVibrate) vib(12); });
+['pointerup','pointercancel','pointerleave'].forEach(ev=>hw.addEventListener(ev,()=>{holding=false}));
+hw.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ---------- keep the screen on ---------- */
+let wantAwake=false, lock=null;
+async function lockScreen(){ if(NATIVE){ try{NATIVE.keepAwake(true)}catch(e){} return; } try{ lock=await navigator.wakeLock.request('screen'); lock.addEventListener('release',()=>{lock=null}); }catch(e){ lock=null; } }
+if(!NATIVE&&!('wakeLock' in navigator)) $('bAwake').disabled=true;
+$('bAwake').onclick=async()=>{ wantAwake=!wantAwake; $('bAwake').setAttribute('aria-pressed',wantAwake);
+  if(wantAwake) await lockScreen(); else { if(NATIVE) try{NATIVE.keepAwake(false)}catch(e){} if(lock){ try{await lock.release()}catch(e){} lock=null; } } };
+
+/* ---------- dim ---------- */
+const dims=[0,0.45,0.72], dimNames=['Dim','Dimmer','Darkest']; let di=0;
+try{ di=+localStorage.getItem('hb.dim')||0; }catch(e){}
+function applyDim(){ document.documentElement.style.setProperty('--dim',dims[di]); $('bDim').setAttribute('aria-pressed',di>0); $('dimLabel').textContent=dimNames[di]; }
+applyDim();
+$('bDim').onclick=()=>{ di=(di+1)%dims.length; try{localStorage.setItem('hb.dim',di)}catch(e){} applyDim(); };
+
+/* ---------- about ---------- */
+$('about').onclick=()=>{ try{$('sheet').showModal()}catch(e){$('sheet').setAttribute('open','')} };
+$('closeSheet').onclick=()=>{ try{$('sheet').close()}catch(e){$('sheet').removeAttribute('open')} };
+
+if(link){ if(link.p) connectPair(); else connect(); } render(true);
+if(DUO&&link&&link.p) startMe();
+}
+</script>
+</body>
+</html>
